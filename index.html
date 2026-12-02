@@ -131,9 +131,27 @@ figure{margin:0}
 /* flashcards */
 .sp-top{display:flex;gap:20px;align-items:center}
 .sp-time{font-family:var(--f-mono);font-size:2.6rem;font-weight:600;color:var(--accent);min-width:6.5ch;font-variant-numeric:tabular-nums}
-.sp-time.work{color:var(--warn)} .sp-time.done{color:var(--bad)}
+.sp-time.work{color:var(--warn)} .sp-time.hurry{color:var(--warn)} .sp-time.done{color:var(--bad)}
 .sp-meta{flex:1;display:flex;flex-direction:column;gap:8px}
-.sp-calc{font-weight:500;line-height:1.6}
+.sp-pts{font-family:var(--f-mono);font-size:1.1rem} .sp-pts b{font-size:1.5rem;color:var(--accent)}
+.sp-mult{display:inline-block;font-size:.8rem;font-weight:600;color:var(--warn);margin-left:6px}
+.sp-mult.pop{animation:sppop .35s ease-out}
+@keyframes sppop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+.sp-card{position:relative}
+.sp-card.flash-ok{animation:spok .5s ease-out} .sp-card.flash-ko{animation:spko .4s ease-out}
+@keyframes spok{0%{box-shadow:0 0 0 3px var(--good)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes spko{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.sp-gain{position:absolute;top:12px;right:18px;font-family:var(--f-mono);font-weight:700;color:var(--good);font-size:1.2rem;animation:spgain .9s ease-out forwards;pointer-events:none}
+@keyframes spgain{0%{opacity:0;transform:translateY(8px)}20%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+.sp-q{font-weight:600;line-height:1.5}
+.sp-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp-two .opt{justify-content:center;padding:14px;font-weight:600}
+.rout{background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:8px 0;overflow-x:auto;display:flex;flex-direction:column}
+.rl{font-family:var(--f-mono);font-size:.8rem;line-height:1.5;white-space:pre;text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--code-ink);padding:1px 12px;cursor:pointer;min-width:max-content}
+.rl:hover:not([disabled]){background:var(--accent-soft);border-left-color:var(--accent)}
+.rl.blank{height:.6rem;cursor:default}
+.rl.right{background:var(--good-soft);border-left-color:var(--good)} .rl.wrong{background:var(--bad-soft);border-left-color:var(--bad)}
+.rl[disabled]{cursor:default}
 @media (max-width:640px){.sp-top{flex-direction:column;align-items:stretch;gap:8px}.sp-time{font-size:2rem}}
 .flash{min-height:220px;border:1px solid var(--line);border-radius:10px;background:var(--surface);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:28px;gap:12px;cursor:pointer}
 .flash .front{font-family:var(--f-display);font-size:1.3rem;font-weight:600}
@@ -455,7 +473,7 @@ Choc d_lrigs: h=0 (0, 0.0262)       h=1 (−0.0288, 0.0241)</pre>
   <div class="view-head">
     <span class="eyebrow">Révision en rafale</span>
     <h1>Sprint : 5 min de révision, 5 min de travail</h1>
-    <p class="lede">Pendant que ton agent IA travaille : des questions courtes qui s'enchaînent sans réglage. QCM, calculs express type partiel et questions de cours. Le minuteur te renvoie au travail puis sonne pour le sprint suivant.</p>
+    <p class="lede">Pendant que ton agent IA travaille : des réflexes de partiel qui s'enchaînent, presque sans calcul. Formules, ligne à lire dans la sortie R, seuils, décisions. Le minuteur te renvoie au travail puis sonne pour le sprint suivant.</p>
   </div>
   <div id="sprintBox"></div>
 </section>
@@ -593,4 +611,5 @@ Choc d_lrigs: h=0 (0, 0.0262)       h=1 (−0.0288, 0.0241)</pre>
 </div>
 <script src="data.js"></script>
 <script src="annales.js"></script>
+<script src="reflex.js"></script>
 <script src="app.js"></script>
