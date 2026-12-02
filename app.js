@@ -492,6 +492,7 @@ const DRILLS=[
 const VIEWS=[
   {id:'accueil',lab:'Tableau de bord',g:'Préparer'},
   {id:'methode',lab:'Copies modèles',g:'Préparer'},
+  {id:'sprint',lab:'Sprint 5 min',g:'S\'entraîner',tag:'⚡'},
   {id:'exo1',lab:'Exercice ARMA',g:'S\'entraîner',tag:'5 pts'},
   {id:'drills',lab:'Entraînement II',g:'S\'entraîner',tag:'15 pts'},
   {id:'qcm',lab:'QCM',g:'S\'entraîner'},
@@ -719,7 +720,186 @@ function initTables(){
   ['lkLaw','lkA','lkB'].forEach(id=>$('#'+id).addEventListener('input',run)); run();
 }
 
-const INIT={methode:initMethode,exo1:initExo1,drills:initDrills,qcm:initQcm,annales:initAnnales,blanc:initBlanc,flash:initFlash,tables:initTables};
+/* ---- sprint (révision en rafale, 5 min de révision / 5 min de travail) ---- */
+const xs=(s)=>`x<sub>${s}</sub>`, es=(s)=>`ε<sub>${s}</sub>`;
+const MICRO=[
+  ()=>{ const c=pick([0.5,1,1.5,2,3]), f=pick([0.2,0.4,0.5,0.6,0.75,0.8,-0.5,-0.4]); const a=c/(1-f);
+    return {t:'AR(1) · espérance',q:`${xs('t')} = ${ft(c)}${term(f,' '+xs('t−1'))} + ${es('t')}. Calcule E(${xs('t')}).`,a,h:`E(x) = c / (1 − φ) = ${ft(c)} / (1 − ${ft(f)}) = <b>${ft(a)}</b>`}; },
+  ()=>{ const f=pick([0.5,0.6,0.7,0.8,0.9,-0.5,-0.6]), h=pick([2,3]); const a=Math.pow(f,h);
+    return {t:'AR(1) · autocorrélation',q:`${xs('t')} = ${ft(f)} ${xs('t−1')} + ${es('t')}. Calcule ρ(${h}).`,a,h:`Pour un AR(1), ρ(h) = φ<sup>h</sup> = (${ft(f)})<sup>${h}</sup> = <b>${ft(a)}</b>`}; },
+  ()=>{ const f=pick([0.5,0.6,0.8,-0.5,0.4]), s2=pick([1,2,4,0.5]); const a=s2/(1-f*f);
+    return {t:'AR(1) · variance',q:`${xs('t')} = ${ft(f)} ${xs('t−1')} + ${es('t')}, σ² = ${ft(s2)}. Calcule γ(0) = V(${xs('t')}).`,a,h:`γ(0) = σ² / (1 − φ²) = ${ft(s2)} / (1 − ${ft(f*f)}) = <b>${ft(a)}</b>`}; },
+  ()=>{ const th=pick([0.5,0.4,0.8,-0.5,0.6,-0.4,2]); const a=th/(1+th*th);
+    return {t:'MA(1) · autocorrélation',q:`${xs('t')} = ${es('t')}${term(th,' '+es('t−1'))}. Calcule ρ(1).`,a,h:`ρ(1) = θ / (1 + θ²) = ${ft(th)} / ${ft(1+th*th)} = <b>${ft(a)}</b>. ρ(h) = 0 pour h ≥ 2.`}; },
+  ()=>{ const th=pick([0.5,0.8,-0.4,1.25,2,-0.8]); const a=1/Math.abs(th);
+    return {t:'MA(1) · racine',q:`${xs('t')} = ${es('t')}${term(th,' '+es('t−1'))}. Module de la racine de Θ(z) ? (le processus est inversible si > 1)`,a,h:`Θ(z) = 1 ${th<0?'−':'+'} ${ft(Math.abs(th))}z = 0 ⇒ z = ${ft(-1/th)}, |z| = <b>${ft(a)}</b> : ${a>1?'inversible':'<b>non</b> inversible'}.`}; },
+  ()=>{ const f1=pick([0.5,0.3,0.6,1.2,0.2]), f2=pick([0.2,0.3,-0.4,-0.5,0.1]); const r=roots2(-f2,-f1,1); const ok=r.mod.every(m=>m>1+1e-9);
+    return {t:'AR(2) · stationnarité',q:`${xs('t')} = ${ft(f1)} ${xs('t−1')}${term(f2,' '+xs('t−2'))} + ${es('t')}. Est-il stationnaire ?`,o:['Oui','Non'],c:ok?0:1,h:`Φ(z) = 1 − ${ft(f1)}z ${f2>0?'−':'+'} ${ft(Math.abs(f2))}z². Racines : ${r.real?r.z.map(z=>ft(z,3)).join(' et '):`${ft(r.re,3)} ± ${ft(r.im,3)}i`}, module${r.real?'s':''} ${r.real?r.mod.map(m=>ft(m,3)).join(' et '):ft(r.mod[0],3)}. ${ok?'Toutes > 1 : <b>stationnaire</b>.':'Une racine de module ≤ 1 : <b>non stationnaire</b>.'}`}; },
+  ()=>{ const p=ri(0,2), q=ri(0,2)||(p?0:1), k=pick([10,12,15,20]); const a=k-p-q;
+    return {t:'Ljung-Box · ddl',q:`Ljung-Box à ${k} retards sur les résidus d'un ARMA(${p},${q}). Nombre de degrés de liberté du χ² ?`,a,tol:0.01,h:`ddl = k − p − q = ${k} − ${p} − ${q} = <b>${a}</b>`}; },
+  ()=>{ const d=pick([1,2,3,4,5,6,8,9,10,12]);
+    return {t:'Table · χ² à 5 %',q:`Valeur critique à 5 % d'un χ²(${d}) ?`,a:CHI5[d],tol:0.012,h:`χ²(${d}) à 5 % = <b>${CHI5[d]}</b>${d===2?' (seuil de Jarque-Bera)':d===1?' (= 1.96²)':''}`}; },
+  ()=>{ const est=rd(pick([-1,1])*rnd(0.05,0.9),4), se=rd(rnd(0.03,0.2),4); const t=est/se;
+    return {t:'Significativité',q:`Coefficient estimé ${fx(est)}, écart-type ${fx(se)}. Le coefficient est-il significatif à 5 % ?`,o:['Oui','Non'],c:Math.abs(t)>1.96?0:1,h:`t = ${fx(est)} / ${fx(se)} = ${fx(t,3)} ; |t| ${Math.abs(t)>1.96?'&gt;':'&lt;'} 1.96 ⇒ <b>${Math.abs(t)>1.96?'significatif':'non significatif'}</b>.`}; },
+  ()=>{ const m=pick([3,2,1]), cv={3:-3.43,2:-2.88,1:-1.95}[m]; const t=rd(cv+pick([-1,1])*rnd(0.15,1.6),3);
+    const lab={3:'[3] constante + tendance',2:'[2] constante',1:'[1] sans constante ni tendance'}[m];
+    return {t:'ADF · décision',q:`ADF, modèle ${lab}, T ≈ 250 : t<sub>φ</sub> = ${fx(t,3)}. Décision ?`,o:['Rejet de H₀ : pas de racine unitaire','Non-rejet de H₀ : racine unitaire'],c:t<cv?0:1,h:`Seuil DF à 5 % du modèle [${m}] ≈ ${fx(cv,2)} (test unilatéral à gauche). ${fx(t,3)} ${t<cv?'&lt;':'&gt;'} ${fx(cv,2)} ⇒ <b>${t<cv?'rejet : stationnaire':'non-rejet : racine unitaire'}</b>.`}; },
+  ()=>{ const tau=Math.random()<0.4, cv=tau?0.146:0.463; const st=rd(cv*rnd(0.25,2.4),4);
+    return {t:'KPSS · décision',q:`KPSS de type ${tau?'tau (tendance)':'mu (constante)'} : LM = ${st}. Décision à 5 % ?`,o:['Rejet : non stationnaire','Non-rejet : stationnaire'],c:st>cv?0:1,h:`H₀ = stationnarité. Seuil 5 % ${tau?'tau':'mu'} = ${cv}. ${st} ${st>cv?'&gt;':'&lt;'} ${cv} ⇒ <b>${st>cv?'rejet de la stationnarité':'stationnaire'}</b>.`}; },
+  ()=>{ const s1=sig(rnd(0.005,0.09),3), s12=sig(pick([-1,1,1])*rnd(0.0002,0.004),3); const a=s12/s1;
+    return {t:'Cholesky · ratio',q:`Σ̂ : σ₁² = ${s1}, σ₁₂ = ${s12}. Avec w₂ = e₂ − λ e₁, calcule λ = σ₁₂/σ₁².`,a,rel:0.02,h:`λ = σ₁₂ / σ₁² = ${s12} / ${s1} = <b>${sig(a,4)}</b>`}; },
+  ()=>{ const s1=sig(rnd(0.005,0.09),3), s2=sig(rnd(0.002,0.05),3), s12=sig(rnd(0.15,0.7)*Math.sqrt(s1*s2)*pick([-1,1]),3); const a=s2-s12*s12/s1;
+    return {t:'Cholesky · V(w₂)',q:`σ₁² = ${s1}, σ₂² = ${s2}, σ₁₂ = ${s12}. Calcule V(w₂) = σ₂² − σ₁₂²/σ₁².`,a,rel:0.02,h:`V(w₂) = ${s2} − (${s12})² / ${s1} = <b>${sig(a,4)}</b>`}; },
+  ()=>{ const s1=sig(rnd(0.005,0.09),3), s12=sig(pick([-1,1,1])*rnd(0.0002,0.004),3); const a=s12/Math.sqrt(s1);
+    return {t:'IRF · h = 0',q:`σ₁² = ${s1}, σ₁₂ = ${s12}. Choc w₁ d'un écart-type : réponse de x₂ à h = 0 ?`,a,rel:0.02,h:`Réponse à h = 0 du choc w₁ : (σ₁, σ₁₂/σ₁). Ici σ₁ = √${s1} = ${sig(Math.sqrt(s1),4)} ⇒ réponse de x₂ = ${s12} / ${sig(Math.sqrt(s1),4)} = <b>${sig(a,4)}</b>`}; },
+  ()=>{ const a11=rd(rnd(-0.5,0.8),2), a12=rd(rnd(-0.4,0.4),2), h1=rd(rnd(0.02,0.3),3), h2=rd(rnd(-0.05,0.05),3); const a=a11*h1+a12*h2;
+    return {t:'IRF · h = 1',q:`A₁ a pour 1<sup>re</sup> ligne (${ft(a11)}, ${ft(a12)}). Réponse à h = 0 : (${ft(h1)}, ${ft(h2)}). 1<sup>re</sup> composante à h = 1 ?`,a,abs:0.0008,rel:0.02,h:`h=1 = A₁ · h₀ ⇒ ${ft(a11)}×${ft(h1)} + ${ft(a12)}×(${ft(h2)}) = <b>${ft(a,4)}</b>`}; },
+  ()=>{ const c=rd(rnd(0,0.02),3), f=pick([0.3,0.5,0.6,-0.3,0.4]), x=rd(rnd(-0.05,0.08),3); const a=c+f*x;
+    return {t:'Prévision AR(1)',q:`${xs('t')} = ${ft(c)}${term(f,' '+xs('t−1'))} + ${es('t')}, ${xs('T')} = ${ft(x)}. Prévision x̂<sub>T+1</sub> ?`,a,abs:0.0006,h:`x̂<sub>T+1</sub> = ${ft(c)} + ${ft(f)} × ${ft(x)} = <b>${ft(a,4)}</b>`}; },
+  ()=>{ const P=rd(rnd(40,120),2), d=rd(rnd(-0.03,0.05),4); const a=P*Math.exp(d);
+    return {t:'Prévision en niveau',q:`d = Δlog P. Dernier niveau P<sub>T</sub> = ${P}, prévision d̂<sub>T+1</sub> = ${d}. Prévision de P<sub>T+1</sub> ?`,a,rel:0.002,h:`log P̂<sub>T+1</sub> = log P<sub>T</sub> + d̂ ⇒ P̂ = ${P} × e<sup>${d}</sup> = <b>${ft(a,2)}</b>`}; },
+  ()=>{ const e=[0,0,0].map(()=>rd(pick([-1,1])*rnd(0.1,2),2)); const a=e.reduce((s,v)=>s+Math.abs(v),0)/3;
+    return {t:'MAE',q:`Erreurs de prévision : ${e.map(v=>fx(v,2)).join(' ; ')}. Calcule le MAE.`,a,h:`MAE = (${e.map(v=>ft(Math.abs(v),2)).join(' + ')}) / 3 = <b>${ft(a,4)}</b>`}; },
+  ()=>{ const r=ri(0,2); const cv=[15.49,3.84]; const tr=[r>=1?rd(rnd(18,60),2):rd(rnd(4,14.5),2), r>=2?rd(rnd(4.5,12),2):rd(rnd(0.1,3.5),2)];
+    return {t:'Johansen · trace',q:`Test de la trace (2 variables) : r = 0 → ${tr[0]} (seuil 5 % : ${cv[0]}) ; r ≤ 1 → ${tr[1]} (seuil 5 % : ${cv[1]}). Rang de cointégration ?`,o:['r = 0 : pas de cointégration','r = 1 : une relation, VECM','r = 2 : les séries sont I(0)'],c:r,h:`On teste séquentiellement en partant de r = 0 et on s'arrête au premier non-rejet. ${tr[0]>cv[0]?`${tr[0]} &gt; ${cv[0]} : rejet de r = 0. `:`${tr[0]} &lt; ${cv[0]} : non-rejet ⇒ <b>r = 0</b>.`}${tr[0]>cv[0]?(tr[1]>cv[1]?`${tr[1]} &gt; ${cv[1]} : rejet de r ≤ 1 ⇒ <b>r = 2</b> (rang plein : séries stationnaires).`:`${tr[1]} &lt; ${cv[1]} : non-rejet ⇒ <b>r = 1</b>.`):''}`}; },
+  ()=>{ const p=pick([1,2]), T=ri(150,400), F=rd(pick([rnd(0.2,2.6),rnd(3.4,20)]),3); const df2=2*(T-p-2*p); const cv=p===1?3.84:3.00;
+    return {t:'Granger · décision',q:`VAR(${p}) bivarié, T = ${T}. Test de Granger « x₁ ne cause pas x₂ » : F = ${F}, loi F(${p}, ${df2}). Décision à 5 % ?`,o:['Rejet : x₁ cause x₂ au sens de Granger','Non-rejet : pas de causalité'],c:F>cv?0:1,h:`Seuil F(${p}, ∞) à 5 % ≈ ${cv}${p===1?' (= χ²(1))':''}. ${F} ${F>cv?'&gt;':'&lt;'} ${cv} ⇒ <b>${F>cv?'x₁ cause x₂':'pas de causalité'}</b>.`}; }
+];
+function sprintItem(prev){
+  const w=S.get('qwrong',[]);
+  const kind=wpick([['qcm',45],['calc',38],['flash',17]]);
+  if(kind==='qcm'){ let pool=E.qcm; if(w.length&&Math.random()<0.35) pool=E.qcm.filter(q=>w.includes(qid(q))); let q; do{ q=pick(pool); }while(pool.length>1&&prev&&prev.src===q); return {kind,src:q}; }
+  if(kind==='flash'){ const lb=S.get('leitner',{}); const key=c=>'f'+qid({q:c.f}); const c=wpick(E.flash.map(c=>{const b=lb[key(c)]||1; return [c,b===1?6:b===2?3:1];})); return {kind,src:c,key:key(c)}; }
+  let g; do{ g=pick(MICRO); }while(prev&&prev.gen===g); return {kind,gen:g,src:g()};
+}
+let SP=null, SPtick=null, PAUSE=null;
+function beep(){ try{ const A=window.AudioContext||window.webkitAudioContext; const ctx=new A(); [0,0.22,0.44].forEach(t=>{ const o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=880; g.gain.setValueAtTime(0.0001,ctx.currentTime+t); g.gain.exponentialRampToValueAtTime(0.2,ctx.currentTime+t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+t+0.18); o.connect(g).connect(ctx.destination); o.start(ctx.currentTime+t); o.stop(ctx.currentTime+t+0.2); }); }catch(e){} }
+const mmss=ms=>{ const s=Math.max(0,Math.ceil(ms/1000)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const BASE_TITLE=document.title;
+function initSprint(){ renderSprintSetup(); document.addEventListener('keydown',sprintKeys); }
+function sprintCfg(){ return S.get('sprintCfg',{rev:5,work:5,sound:true}); }
+function renderSprintSetup(){
+  clearInterval(SPtick); SP=null; document.title=BASE_TITLE;
+  const box=$('#sprintBox'), cfg=sprintCfg(), hist=S.get('sprints',[]);
+  const today=new Date().toLocaleDateString('fr-FR'), td=hist.filter(h=>h.d===today);
+  const tq=td.reduce((s,h)=>s+h.n,0), tok=td.reduce((s,h)=>s+h.ok,0);
+  const opt=(v,arr,suf)=>arr.map(x=>`<option value="${x}" ${x===v?'selected':''}>${x?x+suf:'aucune'}</option>`).join('');
+  box.innerHTML=`<div class="grid3">
+    <div class="card kpi"><span class="lab">Sprints aujourd'hui</span><span class="big">${td.length}</span><span class="small muted">${td.length?Math.round(td.reduce((s,h)=>s+h.m,0))+' min de révision':'pas encore lancé'}</span></div>
+    <div class="card kpi"><span class="lab">Questions aujourd'hui</span><span class="big">${tq}</span><span class="small muted">${tq?Math.round(tok/tq*100)+' % de réussite':'—'}</span></div>
+    <div class="card kpi"><span class="lab">Record de série</span><span class="big">${S.get('sprintBest',0)}</span><span class="small muted">bonnes réponses d'affilée</span></div>
+  </div>
+  <div class="card">
+    <h2>Lancer un sprint</h2>
+    <p class="small muted">Questions en rafale, mélangées : QCM de cours (tes erreurs reviennent plus souvent), petits calculs type partiel (ρ(h), racines, Ljung-Box, Cholesky, IRF, MAE…) et flashcards. Quand le temps est écoulé, le site lance le minuteur de travail et sonne quand c'est l'heure de revenir.</p>
+    <div class="row"><label class="small" for="spRev">Révision</label><select id="spRev">${opt(cfg.rev,[3,5,10,15],' min')}</select>
+    <label class="small" for="spWork">puis travail</label><select id="spWork">${opt(cfg.work,[0,5,10,15,25],' min')}</select>
+    <label class="small"><input type="checkbox" id="spSound" ${cfg.sound?'checked':''}> son</label></div>
+    <div class="row"><button class="btn" type="button" id="spGo">Lancer le sprint</button><span class="small muted">Clavier : 1–4 pour répondre, Entrée pour valider / continuer, Espace pour retourner une carte.</span></div>
+  </div>
+  ${hist.length?`<div class="card"><h3>Derniers sprints</h3><div class="tbl-wrap"><table><tr><th>Date</th><th>Durée</th><th>Questions</th><th>Réussite</th></tr>${hist.slice(-8).reverse().map(h=>`<tr><td>${h.d} ${h.h||''}</td><td class="num">${h.m} min</td><td class="num">${h.n}</td><td class="num">${h.n?Math.round(h.ok/h.n*100):0} %</td></tr>`).join('')}</table></div></div>`:''}`;
+  const save=()=>S.set('sprintCfg',{rev:Number($('#spRev').value),work:Number($('#spWork').value),sound:$('#spSound').checked});
+  ['spRev','spWork','spSound'].forEach(id=>$('#'+id).onchange=save);
+  $('#spGo').onclick=()=>{ save(); startSprint(); };
+}
+function startSprint(){
+  clearInterval(SPtick); PAUSE=null;
+  const cfg=sprintCfg();
+  SP={start:Date.now(),end:Date.now()+cfg.rev*60000,min:cfg.rev,n:0,ok:0,streak:0,best:0,miss:[],over:false,item:null,answered:false};
+  const box=$('#sprintBox');
+  box.innerHTML=`<div class="card sp-top"><div class="sp-time" id="spTime">${mmss(cfg.rev*60000)}</div><div class="sp-meta"><div class="bar"><i id="spBar" style="width:0%"></i></div><div class="row" style="justify-content:space-between"><span class="small" id="spScore">0 / 0</span><span class="small muted" id="spStreak"></span><button class="btn ghost sm" type="button" id="spStop">Terminer</button></div></div></div>
+  <div class="card" id="spQ"></div>`;
+  $('#spStop').onclick=()=>finishSprint();
+  SPtick=setInterval(tickSprint,250); tickSprint();
+  nextItem();
+}
+function tickSprint(){
+  if(!SP) return; const left=SP.end-Date.now(), tot=SP.min*60000;
+  const t=$('#spTime'); if(!t) return;
+  t.textContent=mmss(left); $('#spBar').style.width=Math.min(100,(1-left/tot)*100)+'%';
+  document.title=`${mmss(left)} · Sprint`;
+  if(left<=0&&!SP.over){ SP.over=true; t.textContent='0:00'; t.classList.add('done'); if(SP.answered||!SP.item) finishSprint(); else $('#spStreak').textContent='Temps écoulé : termine cette question'; }
+}
+function updScore(){ $('#spScore').innerHTML=`<b>${SP.ok}</b> / ${SP.n} juste${SP.ok>1?'s':''}`; if(!SP.over) $('#spStreak').textContent=SP.streak>=2?`Série : ${SP.streak} 🔥`:''; }
+function record(ok,label,answer){
+  SP.n++; if(ok){ SP.ok++; SP.streak++; SP.best=Math.max(SP.best,SP.streak); } else { SP.streak=0; SP.miss.push({label,answer}); }
+  SP.answered=true; updScore();
+}
+function nextItem(){
+  if(!SP) return; if(SP.over) return finishSprint();
+  const it=sprintItem(SP.item); SP.item=it; SP.answered=false;
+  const box=$('#spQ'); const nextBtn=`<div class="row" style="margin-top:12px"><button class="btn" type="button" id="spNext">Suivant</button></div>`;
+  if(it.kind==='qcm'){
+    const q=it.src, order=shuffle(q.o.map((t,k)=>({t,k})));
+    box.innerHTML=`<div class="row"><span class="pill acc">QCM</span><span class="pill">${E.chapters[q.c]}</span></div><h3>${esc(q.q)}</h3>
+    <div class="steps">${order.map((o,j)=>`<button class="opt" type="button" data-k="${o.k}"><span class="k">${j+1}</span><span>${esc(o.t)}</span></button>`).join('')}</div><div id="spExp"></div>`;
+    const btns=$$('.opt',box);
+    btns.forEach(b=>b.onclick=()=>{ if(SP.answered) return; const ok=Number(b.dataset.k)===0;
+      btns.forEach(x=>{ if(Number(x.dataset.k)===0) x.classList.add('right'); else if(x===b) x.classList.add('wrong'); x.disabled=true; });
+      const st=S.get('qstats',{}), id=qid(q); st[id]=st[id]||{ok:0,ko:0}; ok?st[id].ok++:st[id].ko++; S.set('qstats',st);
+      let w=S.get('qwrong',[]); w=w.filter(x=>x!==id); if(!ok) w.push(id); S.set('qwrong',w);
+      record(ok,esc(q.q),esc(q.o[0]));
+      $('#spExp').innerHTML=`<div class="note ${ok?'good':''}" style="margin-top:10px"><b>${ok?'Juste.':'Faux.'}</b> ${esc(q.e)}</div>`+nextBtn; afterAnswer(); });
+  } else if(it.kind==='flash'){
+    const c=it.src;
+    box.innerHTML=`<div class="row"><span class="pill warn">Question de cours</span><span class="pill">${esc(c.d)}</span></div><h3>${esc(c.f)}</h3><p class="small muted">Réponds dans ta tête, puis retourne la carte.</p>
+    <div class="row"><button class="btn ghost" type="button" id="spFlip">Voir la réponse</button></div><div id="spExp"></div>`;
+    $('#spFlip').onclick=()=>{ $('#spFlip').parentElement.remove();
+      $('#spExp').innerHTML=`<div class="note info">${esc(c.b)}</div><div class="row" style="margin-top:12px"><button class="btn ghost" type="button" id="spKo">À revoir (1)</button><button class="btn" type="button" id="spOk">Je savais (2)</button></div>`;
+      const grade=ok=>{ if(SP.answered) return; const lb=S.get('leitner',{}); lb[it.key]=ok?Math.min(3,(lb[it.key]||1)+1):1; S.set('leitner',lb); record(ok,esc(c.f),esc(c.b)); nextItem(); };
+      $('#spOk').onclick=()=>grade(true); $('#spKo').onclick=()=>grade(false); };
+  } else {
+    const m=it.src;
+    box.innerHTML=`<div class="row"><span class="pill good">Calcul express</span><span class="pill">${m.t}</span></div><h3 class="sp-calc">${m.q}</h3>
+    ${m.o?`<div class="steps">${m.o.map((t,j)=>`<button class="opt" type="button" data-k="${j}"><span class="k">${j+1}</span><span>${t}</span></button>`).join('')}</div>`
+      :`<div class="row"><input class="num" id="spIn" type="text" inputmode="decimal" autocomplete="off" aria-label="réponse" placeholder="ta réponse"><button class="btn" type="button" id="spVal">Valider</button><span class="small muted">4 décimales suffisent</span></div>`}<div id="spExp"></div>`;
+    const done=(ok,ans)=>{ record(ok,m.q,ans); $('#spExp').innerHTML=`<div class="note ${ok?'good':''}" style="margin-top:10px"><b>${ok?'Juste.':'Faux.'}</b> ${m.h}</div>`+nextBtn; afterAnswer(); };
+    if(m.o){ const btns=$$('.opt',box); btns.forEach(b=>b.onclick=()=>{ if(SP.answered) return; const ok=Number(b.dataset.k)===m.c; btns.forEach(x=>{ if(Number(x.dataset.k)===m.c) x.classList.add('right'); else if(x===b) x.classList.add('wrong'); x.disabled=true; }); done(ok,m.o[m.c]); }); }
+    else { const inp=$('#spIn'); inp.focus();
+      const val=()=>{ if(SP.answered) return; const x=parseNum(inp.value); if(!isFinite(x)){ inp.classList.add('ko'); return; } const ok=Math.abs(x-m.a)<=(m.tol!=null?m.tol:Math.max(m.abs!=null?m.abs:0.0015,(m.rel!=null?m.rel:0.012)*Math.abs(m.a))); inp.classList.remove('ok','ko'); inp.classList.add(ok?'ok':'ko'); inp.disabled=true; $('#spVal').disabled=true; done(ok,ft(m.a,4)); };
+      $('#spVal').onclick=val; inp.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); val(); } }; }
+  }
+}
+function afterAnswer(){ const n=$('#spNext'); if(!n) return; n.onclick=nextItem; if(SP.over) n.textContent='Voir le bilan'; if(!$('#spIn')||$('#spIn').disabled) n.focus(); }
+function finishSprint(){
+  if(!SP) return; clearInterval(SPtick);
+  const cfg=sprintCfg(), sp=SP; SP=null;
+  const mins=Math.max(1,Math.round((Math.min(Date.now(),sp.end)-sp.start)/60000));
+  if(sp.n){ const h=S.get('sprints',[]); const now=new Date(); h.push({d:now.toLocaleDateString('fr-FR'),h:now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),m:mins,n:sp.n,ok:sp.ok}); S.set('sprints',h.slice(-200)); }
+  if(sp.best>S.get('sprintBest',0)) S.set('sprintBest',sp.best);
+  if(cfg.sound) beep();
+  const box=$('#sprintBox');
+  box.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>Bilan du sprint : ${sp.ok} / ${sp.n}</h2><span class="pill ${sp.n&&sp.ok/sp.n>=0.75?'good':'warn'}">${sp.n?Math.round(sp.ok/sp.n*100):0} %</span></div>
+    <div class="bar"><i style="width:${sp.n?sp.ok/sp.n*100:0}%"></i></div><p class="small muted">Meilleure série : ${sp.best} · ${mins} min</p>
+    ${sp.miss.length?`<h3>À retenir</h3><div class="steps">${sp.miss.map(m=>`<div class="note"><div>${m.label}</div><div class="small" style="margin-top:4px">→ <b>${m.answer}</b></div></div>`).join('')}</div>`:(sp.n?'<p class="note good">Sans faute.</p>':'')}</div>
+  <div class="card sp-top" id="spPause"></div>`;
+  if(cfg.work>0) startPause(cfg.work); else renderPauseDone(false);
+}
+function startPause(min){
+  PAUSE={end:Date.now()+min*60000,min};
+  $('#spPause').innerHTML=`<div class="sp-time work" id="pTime">${mmss(min*60000)}</div><div class="sp-meta"><b>Pause : retourne travailler</b><div class="bar"><i id="pBar" style="width:0%"></i></div><div class="row"><button class="btn" type="button" id="pNow">Relancer un sprint maintenant</button><button class="btn ghost" type="button" id="pStop">Arrêter</button></div></div>`;
+  $('#pNow').onclick=startSprint; $('#pStop').onclick=renderSprintSetup;
+  const tick=()=>{ if(!PAUSE||!$('#pTime')){ clearInterval(SPtick); return; } const left=PAUSE.end-Date.now(); $('#pTime').textContent=mmss(left); $('#pBar').style.width=Math.min(100,(1-left/(PAUSE.min*60000))*100)+'%'; document.title=`${mmss(left)} · Travail`;
+    if(left<=0){ clearInterval(SPtick); PAUSE=null; if(sprintCfg().sound) beep(); renderPauseDone(true); } };
+  SPtick=setInterval(tick,500); tick();
+}
+function renderPauseDone(fromPause){
+  document.title=fromPause?'⏰ À toi de réviser !':BASE_TITLE;
+  const el=$('#spPause'); if(!el) return;
+  el.innerHTML=`<div class="sp-meta"><b>${fromPause?'C\'est l\'heure du prochain sprint.':'Sprint terminé.'}</b><div class="row"><button class="btn" type="button" id="pNow">Lancer le sprint suivant</button><button class="btn ghost" type="button" id="pStop">Retour</button></div></div>`;
+  $('#pNow').onclick=startSprint; $('#pStop').onclick=renderSprintSetup;
+  const back=()=>{ if(document.title.startsWith('⏰')) document.title=BASE_TITLE; window.removeEventListener('focus',back); }; if(fromPause) window.addEventListener('focus',back);
+}
+function sprintKeys(e){
+  const v=$('#v-sprint'); if(!v||v.hidden) return; const tag=(e.target.tagName||'').toLowerCase();
+  if(tag==='input'||tag==='select'||tag==='textarea') return;
+  if(e.key==='Enter'){ const b=$('#spNext')||$('#pNow')||(!SP&&$('#spGo')); if(b&&document.activeElement!==b){ e.preventDefault(); b.click(); } return; }
+  if(e.key===' '&&$('#spFlip')){ e.preventDefault(); $('#spFlip').click(); return; }
+  if(/^[1-4]$/.test(e.key)){ if($('#spKo')){ e.preventDefault(); (e.key==='1'?$('#spKo'):e.key==='2'?$('#spOk'):null)?.click(); return; }
+    const b=$$('#spQ .opt')[Number(e.key)-1]; if(b&&!b.disabled){ e.preventDefault(); b.click(); } }
+}
+
+const INIT={sprint:initSprint,methode:initMethode,exo1:initExo1,drills:initDrills,qcm:initQcm,annales:initAnnales,blanc:initBlanc,flash:initFlash,tables:initTables};
 
 /* ---- thème & autocorrélogramme ---- */
 function applyTheme(t){ const r=document.documentElement; if(t==='auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme',t); $('#themeBtn').textContent='Thème : '+({auto:'auto',light:'clair',dark:'sombre'}[t]); drawACF(); }

@@ -129,6 +129,12 @@ figure{margin:0}
 .sol{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px;font-size:.92rem}
 .scorebox{font-family:var(--f-mono);font-size:.9rem}
 /* flashcards */
+.sp-top{display:flex;gap:20px;align-items:center}
+.sp-time{font-family:var(--f-mono);font-size:2.6rem;font-weight:600;color:var(--accent);min-width:6.5ch;font-variant-numeric:tabular-nums}
+.sp-time.work{color:var(--warn)} .sp-time.done{color:var(--bad)}
+.sp-meta{flex:1;display:flex;flex-direction:column;gap:8px}
+.sp-calc{font-weight:500;line-height:1.6}
+@media (max-width:640px){.sp-top{flex-direction:column;align-items:stretch;gap:8px}.sp-time{font-size:2rem}}
 .flash{min-height:220px;border:1px solid var(--line);border-radius:10px;background:var(--surface);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:28px;gap:12px;cursor:pointer}
 .flash .front{font-family:var(--f-display);font-size:1.3rem;font-weight:600}
 .flash .back{font-size:1rem;max-width:60ch}
@@ -444,6 +450,16 @@ Choc d_lrigs: h=0 (0, 0.0262)       h=1 (−0.0288, 0.0241)</pre>
 </section>
 
 <!-- ================= EXO 1 ================= -->
+<!-- ================= SPRINT ================= -->
+<section class="view" id="v-sprint" data-title="Sprint 5 min" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Révision en rafale</span>
+    <h1>Sprint : 5 min de révision, 5 min de travail</h1>
+    <p class="lede">Pendant que ton agent IA travaille : des questions courtes qui s'enchaînent sans réglage. QCM, calculs express type partiel et questions de cours. Le minuteur te renvoie au travail puis sonne pour le sprint suivant.</p>
+  </div>
+  <div id="sprintBox"></div>
+</section>
+
 <section class="view" id="v-exo1" data-title="Exercice ARMA" hidden>
   <div class="view-head">
     <span class="eyebrow">Partie I · 5 points</span>
