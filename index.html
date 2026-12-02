@@ -1,0 +1,580 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Partiel Séries Temporelles</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout : rail de navigation à gauche (desktop) / barre défilante en haut (mobile) ; contenu en colonne de lecture ~72ch, sorties R en bloc console. */
+:root{
+  --bg:#EEF1F6; --surface:#FFFFFF; --surface-2:#F6F8FB; --ink:#152033; --muted:#596579; --line:#D6DCE6;
+  --accent:#2349B8; --accent-ink:#FFFFFF; --accent-soft:#E3E9FA;
+  --warn:#9A5A00; --warn-soft:#FBF0DC; --good:#17784A; --good-soft:#DFF3E8; --bad:#B8342B; --bad-soft:#FBE3E0;
+  --code-bg:#F2F4F8; --code-ink:#1B2A40;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D131C; --surface:#141C28; --surface-2:#18212F; --ink:#E4EAF3; --muted:#97A3B6; --line:#283447;
+  --accent:#86A6FF; --accent-ink:#0D131C; --accent-soft:#1D2944;
+  --warn:#F2B661; --warn-soft:#2E2414; --good:#56C995; --good-soft:#12291E; --bad:#FF8379; --bad-soft:#331816;
+  --code-bg:#0F1621; --code-ink:#D5DEEB; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D131C; --surface:#141C28; --surface-2:#18212F; --ink:#E4EAF3; --muted:#97A3B6; --line:#283447;
+  --accent:#86A6FF; --accent-ink:#0D131C; --accent-soft:#1D2944;
+  --warn:#F2B661; --warn-soft:#2E2414; --good:#56C995; --good-soft:#12291E; --bad:#FF8379; --bad-soft:#331816;
+  --code-bg:#0F1621; --code-ink:#D5DEEB; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+h1,h2,h3,h4{font-family:var(--f-display);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:1.9rem;font-weight:700} h2{font-size:1.45rem;font-weight:700} h3{font-size:1.12rem;font-weight:600} h4{font-size:1rem;font-weight:600}
+p{margin:0}
+a{color:var(--accent)}
+sub,sup{font-size:.72em;line-height:0}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+/* ---- rail ---- */
+.rail{position:sticky;top:env(safe-area-inset-top,0px);height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--surface);padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:14px;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;flex-direction:column;gap:6px}
+.brand b{font-family:var(--f-display);font-size:1.15rem;letter-spacing:.01em}
+.brand span{font-size:.78rem;color:var(--muted)}
+#acf{width:100%;height:58px;display:block}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:.92rem}
+.nav a:hover{background:var(--surface-2)}
+.nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav .grp{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:12px 10px 4px}
+.nav .tag{font-family:var(--f-mono);font-size:.68rem;color:var(--muted)}
+.rail-foot{margin-top:auto;font-size:.75rem;color:var(--muted);display:flex;flex-direction:column;gap:8px}
+.theme-btn{font:inherit;font-size:.78rem;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:6px;padding:5px 8px;cursor:pointer}
+/* ---- main ---- */
+main{padding-block:28px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));min-width:0}
+.view{max-width:980px;margin-inline:auto;display:flex;flex-direction:column;gap:22px}
+.view-head{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-family:var(--f-mono);font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.lede{color:var(--muted);max-width:72ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card.flat{background:transparent;border-style:dashed}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.muted{color:var(--muted)} .small{font-size:.85rem}
+.prose{max-width:74ch;display:flex;flex-direction:column;gap:10px}
+.prose ul,.prose ol{margin:0;padding-left:1.25rem;display:flex;flex-direction:column;gap:4px}
+.m{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-style:italic;white-space:nowrap}
+.eq{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:1.05rem;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:8px 12px;overflow-x:auto;white-space:nowrap}
+pre.out{font-family:var(--f-mono);font-size:.8rem;line-height:1.45;background:var(--code-bg);color:var(--code-ink);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;margin:0;white-space:pre}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--code-bg);padding:1px 5px;border-radius:4px}
+.btn{font:inherit;font-weight:600;font-size:.88rem;border-radius:6px;padding:8px 14px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.sm{padding:5px 10px;font-size:.8rem}
+.btn:focus-visible,.nav a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[disabled]{opacity:.45;cursor:default}
+input[type=text],input[type=number],input[type=date],select{font:inherit;font-size:.9rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);min-width:0}
+input.num{width:7.5rem;font-family:var(--f-mono)}
+input.ok,select.ok{border-color:var(--good);background:var(--good-soft)}
+input.ko,select.ko{border-color:var(--bad);background:var(--bad-soft)}
+.fb{font-size:.8rem;font-family:var(--f-mono)}
+.fb.ok{color:var(--good)} .fb.ko{color:var(--bad)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.acc{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.pill.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.pill.good{background:var(--good-soft);border-color:transparent;color:var(--good)}
+.pill.bad{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);padding:10px 14px;border-radius:0 6px 6px 0;font-size:.9rem}
+.note.info{border-left-color:var(--accent);background:var(--accent-soft)}
+.note.good{border-left-color:var(--good);background:var(--good-soft)}
+.tbl-wrap{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+td.c,th.c{text-align:center}
+td.num{font-family:var(--f-mono);text-align:right}
+.hm{display:inline-block;min-width:2.4rem;text-align:center;padding:2px 6px;border-radius:4px;font-family:var(--f-mono);font-size:.78rem}
+.hm.on{background:var(--accent);color:var(--accent-ink)} .hm.off{background:var(--surface-2);color:var(--muted)}
+details{border:1px solid var(--line);border-radius:6px;background:var(--surface-2)}
+details>summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:.9rem;list-style:none;display:flex;justify-content:space-between;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";font-family:var(--f-mono);color:var(--muted)}
+details[open]>summary::after{content:"−"}
+details>.inner{padding:4px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.q{display:flex;flex-direction:column;gap:10px;padding-block:14px;border-top:1px solid var(--line)}
+.q:first-of-type{border-top:0}
+.q-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.fig{display:flex;flex-direction:column;gap:6px}
+.fig img{border:1px solid var(--line);border-radius:6px;background:#fff;max-width:100%;height:auto}
+.fig figcaption{font-size:.78rem;color:var(--muted)}
+figure{margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{font:inherit;font-size:.85rem;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* QCM */
+.opt{display:flex;gap:10px;align-items:flex-start;text-align:left;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);cursor:pointer;width:100%}
+.opt:hover{border-color:var(--accent)}
+.opt .k{font-family:var(--f-mono);font-weight:600;color:var(--muted);min-width:1.2rem}
+.opt.right{border-color:var(--good);background:var(--good-soft)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.bar{height:8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent)}
+/* drill form */
+.form-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px 14px;align-items:center}
+.form-grid .lbl{font-size:.88rem}
+.fld{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.steps{display:flex;flex-direction:column;gap:8px}
+.step{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2)}
+.step .lbl{font-size:.85rem}
+.step .h{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.sol{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px;font-size:.92rem}
+.scorebox{font-family:var(--f-mono);font-size:.9rem}
+/* flashcards */
+.flash{min-height:220px;border:1px solid var(--line);border-radius:10px;background:var(--surface);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:28px;gap:12px;cursor:pointer}
+.flash .front{font-family:var(--f-display);font-size:1.3rem;font-weight:600}
+.flash .back{font-size:1rem;max-width:60ch}
+/* plan */
+.day{display:grid;grid-template-columns:4.2rem minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.day:first-child{border-top:0}
+.day .d{font-family:var(--f-mono);font-weight:600;color:var(--accent)}
+.task{display:flex;gap:8px;align-items:flex-start;font-size:.9rem}
+.task input{margin-top:4px}
+.task.done span{color:var(--muted);text-decoration:line-through}
+.big{font-family:var(--f-display);font-size:2.6rem;font-weight:700;line-height:1}
+.kpi{display:flex;flex-direction:column;gap:4px}
+.kpi .lab{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.timer{font-family:var(--f-mono);font-size:1.4rem;font-weight:600}
+.sticky-bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.mobile-nav{display:none}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail{display:none}
+  .mobile-nav{display:flex;position:sticky;top:env(safe-area-inset-top,0px);z-index:8;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;gap:4px;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .mobile-nav a{white-space:nowrap;font-size:.85rem;padding:6px 10px;border-radius:99px;color:var(--ink);text-decoration:none;border:1px solid var(--line)}
+  .mobile-nav a[aria-current="page"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+  .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .step{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .step .lbl{grid-column:1/-1}
+  h1{font-size:1.55rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<nav class="mobile-nav" id="mnav" aria-label="Navigation"></nav>
+<div class="app">
+<aside class="rail">
+  <div class="brand">
+    <canvas id="acf" aria-hidden="true"></canvas>
+    <b>Partiel Séries Temporelles</b>
+    <span>Économétrie II · M1 Dauphine · révision ciblée annales</span>
+  </div>
+  <nav class="nav" id="nav" aria-label="Sections"></nav>
+  <div class="rail-foot">
+    <button class="theme-btn" id="themeBtn" type="button">Thème : auto</button>
+    <span>Progression enregistrée dans ce navigateur.</span>
+  </div>
+</aside>
+<main>
+
+<!-- ================= ACCUEIL ================= -->
+<section class="view" id="v-accueil" data-title="Tableau de bord">
+  <div class="view-head">
+    <span class="eyebrow">Tableau de bord</span>
+    <h1>Un partiel qui se répète : apprends la copie modèle.</h1>
+    <p class="lede">Les sujets de déc. 2022, déc. 2023 et déc. 2025 ont exactement la même architecture : un exercice théorique ARMA sur 5 points, puis une étude de cas sur 15 points (ADF → validation ARMA → VAR → Johansen) avec des sorties R ou gretl à lire. Ce site t'entraîne sur ces questions-là, avec des énoncés générés à l'infini.</p>
+  </div>
+
+  <div class="grid3">
+    <div class="card kpi"><span class="lab">Partiel dans</span><span class="big" id="kDays">–</span><label class="small muted" for="examDate">Date du partiel <input type="date" id="examDate"></label></div>
+    <div class="card kpi"><span class="lab">Réussite QCM</span><span class="big" id="kQcm">–</span><span class="small muted" id="kQcmSub">aucune question faite</span></div>
+    <div class="card kpi"><span class="lab">Meilleur partiel blanc</span><span class="big" id="kBlanc">–</span><span class="small muted" id="kBlancSub">pas encore tenté</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2>Ce qui tombe à chaque fois</h2><span class="pill acc">3 sujets analysés</span></div>
+    <p class="small muted">Points du barème officiel (2023, 2025). Le sujet 2022 n'a pas de barème publié : ✓ = la question y figure.</p>
+    <div class="tbl-wrap"><table id="anatomy"></table></div>
+    <p class="note info">Conclusion : ADF séquentiel, validation ARMA (t-stats, racines, Ljung-Box), Granger, chocs structurels de Cholesky et IRF h=0 / h=1 sont dans <b>tous</b> les sujets. C'est environ 13 points sur 20 qui se préparent comme une récitation.</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Plan sur 7 jours</h2>
+      <div id="plan"></div>
+    </div>
+    <div class="card">
+      <h2>Progression par chapitre</h2>
+      <div id="chapStats" class="steps"></div>
+      <h3 style="margin-top:8px">Gestion du temps le jour J (2 h)</h3>
+      <div class="tbl-wrap"><table>
+        <tr><th>Partie</th><th>Points</th><th>Temps</th></tr>
+        <tr><td>I. Exercice ARMA</td><td class="num">5</td><td class="num">25 min</td></tr>
+        <tr><td>II.1 Racine unitaire (ADF, KPSS)</td><td class="num">3–4.5</td><td class="num">20 min</td></tr>
+        <tr><td>II.2 Modèle ARMA (validation, prévision)</td><td class="num">3–5</td><td class="num">25 min</td></tr>
+        <tr><td>II.3 VAR, IRF, Johansen</td><td class="num">6–8</td><td class="num">40 min</td></tr>
+        <tr><td>Relecture, arrondis</td><td></td><td class="num">10 min</td></tr>
+      </table></div>
+      <p class="small muted">Calculatrice collège uniquement, pas de document. Arrondir comme demandé (3 décimales en 2022–23, 4 en 2025).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= METHODE ================= -->
+<section class="view" id="v-methode" data-title="Copies modèles" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Fiches méthode</span>
+    <h1>Copies modèles : quoi écrire, dans quel ordre</h1>
+    <p class="lede">Chaque fiche reprend la rédaction attendue par les corrigés officiels (hypothèses, loi, seuil, décision, conclusion). Le barème note chacun de ces éléments : ne saute aucune ligne.</p>
+  </div>
+  <div class="tabs" role="tablist" id="ficheTabs"></div>
+
+  <div class="card fiche" data-f="armath">
+    <h2>I. Exercice ARMA : stationnarité, espérance, variance, autocorrélations</h2>
+    <div class="prose">
+      <h3>1. Réécrire avec l'opérateur retard L</h3>
+      <p>Toujours commencer par mettre le processus sous la forme <span class="m">A(L)x<sub>t</sub> = c + B(L)ε<sub>t</sub></span>.</p>
+      <div class="eq">x<sub>t</sub> = 0.16 + 0.6x<sub>t−1</sub> + ε<sub>t</sub> − 0.8ε<sub>t−1</sub> ⇒ (1 − 0.6L)x<sub>t</sub> = 0.16 + (1 − 0.8L)ε<sub>t</sub></div>
+      <h3>2. Stationnarité et inversibilité (0.5 pt)</h3>
+      <ul>
+        <li><b>Stationnarité</b> : racines de <span class="m">A(z)</span> de module &gt; 1. Un MA(q) est <b>toujours stationnaire</b> (combinaison linéaire finie d'un bruit blanc) : écris-le.</li>
+        <li><b>Inversibilité</b> : racines de <span class="m">B(z)</span> de module &gt; 1. Un AR pur est toujours inversible.</li>
+        <li>Degré 1 : la racine de <span class="m">1 − aL</span> est <span class="m">1/a</span>. Ex. <span class="m">1 − 0.8L</span> → 1.25 ; <span class="m">1 + 0.4L</span> → −2.5, module 2.5.</li>
+        <li>Degré 2 : <span class="m">θ<sub>2</sub>z² + θ<sub>1</sub>z + 1 = 0</span>, Δ = θ<sub>1</sub>² − 4θ<sub>2</sub>, <span class="m">z = (−θ<sub>1</sub> ± √Δ)/(2θ<sub>2</sub>)</span>. Si Δ &lt; 0, racines complexes de module <span class="m">1/√θ<sub>2</sub></span>.</li>
+        <li>Exemple 2023 : <span class="m">1 − 0.8z + 0.15z²</span>, Δ = 0.64 − 0.6 = 0.04, z = (0.8 ± 0.2)/0.3 → 3.33 et 2 : inversible.</li>
+      </ul>
+      <h3>3. Espérance (0.5 pt)</h3>
+      <p>Stationnaire ⇒ <span class="m">E(x<sub>t</sub>) = m</span> constante. On prend l'espérance de chaque côté : <span class="m">m = c + φ<sub>1</sub>m + … + φ<sub>p</sub>m</span>, donc</p>
+      <div class="eq">E(x<sub>t</sub>) = c / (1 − φ<sub>1</sub> − … − φ<sub>p</sub>)     (MA pur : E(x<sub>t</sub>) = c)</div>
+      <p>Puis écrire le processus centré (sans constante) pour la suite.</p>
+      <h3>4. Variance et autocovariances (2 à 3.5 pts)</h3>
+      <p><b>MA(q)</b> : développe le produit, seuls les termes de même date restent.</p>
+      <div class="eq">γ(0) = σ²(1 + θ<sub>1</sub>² + θ<sub>2</sub>²),  γ(1) = σ²(θ<sub>1</sub> + θ<sub>1</sub>θ<sub>2</sub>),  γ(2) = σ²θ<sub>2</sub>,  γ(h) = 0 pour h &gt; q</div>
+      <p><b>ARMA(1,1)</b> <span class="m">x<sub>t</sub> = φx<sub>t−1</sub> + ε<sub>t</sub> + θε<sub>t−1</sub></span> (méthode du corrigé 2025, notée 1 pt + 0.5 pt) :</p>
+      <ol>
+        <li>Calcule d'abord <span class="m">E(x<sub>t</sub>ε<sub>t−1</sub>) = (φ + θ)σ²</span>, et <span class="m">E(x<sub>t</sub>ε<sub>t</sub>) = σ²</span>.</li>
+        <li><span class="m">γ(0) = E(x<sub>t</sub>·x<sub>t</sub>) = φγ(1) + σ² + θ(φ+θ)σ²</span></li>
+        <li><span class="m">γ(1) = E(x<sub>t</sub>x<sub>t−1</sub>) = φγ(0) + θσ²</span></li>
+        <li>Résous le système 2×2, puis <span class="m">γ(h) = φγ(h−1)</span> pour h ≥ 2.</li>
+      </ol>
+      <div class="eq">γ(0) = σ²(1 + 2φθ + θ²)/(1 − φ²),   γ(1) = σ²(φ + θ)(1 + φθ)/(1 − φ²)</div>
+      <p><b>AR(1)</b> : <span class="m">γ(0) = σ²/(1 − φ²)</span>, <span class="m">ρ(h) = φ<sup>h</sup></span>. <b>AR(2)</b> : <span class="m">ρ(1) = φ<sub>1</sub>/(1 − φ<sub>2</sub>)</span>, <span class="m">ρ(h) = φ<sub>1</sub>ρ(h−1) + φ<sub>2</sub>ρ(h−2)</span>, <span class="m">γ(0) = σ²/(1 − φ<sub>1</sub>ρ(1) − φ<sub>2</sub>ρ(2))</span>.</p>
+      <h3>5. Autocorrélations</h3>
+      <div class="eq">ρ(h) = γ(h)/γ(0)</div>
+      <p class="note">Le barème 2023 donne 0 au bloc « calcul des corrélations » si une seule valeur est fausse. Vérifie : |ρ(h)| ≤ 1, ρ(h) = 0 au-delà de q pour un MA(q), décroissance géométrique de raison φ pour un ARMA(1,1) à partir de h = 2.</p>
+    </div>
+  </div>
+
+  <div class="card fiche" data-f="prev" hidden>
+    <h2>Prévisions ARMA et comparaison de prévisions</h2>
+    <div class="prose">
+      <p><b>Règle unique</b> : à la date T, tout ce qui est connu (x<sub>T</sub>, x<sub>T−1</sub>, résidus ε̂<sub>T</sub>, ε̂<sub>T−1</sub>) est gardé ; tout x futur est remplacé par sa prévision ; tout ε futur est remplacé par 0.</p>
+      <ul>
+        <li><b>MA(2)</b> (2023) : <span class="m">x̂<sub>T</sub>(1) = c + θ<sub>1</sub>ε<sub>T</sub> + θ<sub>2</sub>ε<sub>T−1</sub></span>, <span class="m">x̂<sub>T</sub>(2) = c + θ<sub>2</sub>ε<sub>T</sub></span>, <span class="m">x̂<sub>T</sub>(h) = c</span> pour h &gt; 2.</li>
+        <li><b>ARMA(1,1)</b> (2025) : <span class="m">x̂<sub>T</sub>(1) = φx<sub>T</sub> + θε̂<sub>T</sub></span>, puis <span class="m">x̂<sub>T</sub>(h) = φx̂<sub>T</sub>(h−1)</span> : la partie MA ne sert plus après h = 1.</li>
+        <li><b>AR(2)</b> (2022) : <span class="m">x̂<sub>T</sub>(1) = φ<sub>1</sub>x<sub>T</sub> + φ<sub>2</sub>x<sub>T−1</sub></span>, <span class="m">x̂<sub>T</sub>(2) = φ<sub>1</sub>x̂<sub>T</sub>(1) + φ<sub>2</sub>x<sub>T</sub></span>.</li>
+        <li>Les prévisions convergent vers <span class="m">E(x<sub>t</sub>)</span> quand h augmente.</li>
+      </ul>
+      <h3>Revenir au niveau (2022)</h3>
+      <p>Si le modèle porte sur <span class="m">d_l<sub>t</sub> = l<sub>t</sub> − l<sub>t−1</sub></span> avec <span class="m">l = log(P)</span> :</p>
+      <div class="eq">l̂<sub>T+1</sub> = l<sub>T</sub> + d̂<sub>T+1</sub>,    P̂<sub>T+1</sub> = exp(l̂<sub>T+1</sub>)</div>
+      <h3>Erreurs de prévision, MAE (2025)</h3>
+      <div class="eq">e<sub>t</sub> = x<sub>t</sub> − x̂<sub>t</sub>,    MAE = (1/H) Σ |e<sub>t</sub>|,    RMSE = √((1/H) Σ e<sub>t</sub>²)</div>
+      <p>Prévision naïve (marche aléatoire) : la prévision de x<sub>t+1</sub> est la valeur observée x<sub>t</sub>. Le modèle qui a la plus petite MAE prévoit mieux. En 2025, la naïve gagnait (0.0117 contre 0.0165) : il faut le dire tel quel.</p>
+      <h3>Intervalle de prévision et Jarque-Bera</h3>
+      <p><span class="m">[x̂<sub>T</sub>(h) ± 1.96 σ̂(h)]</span> suppose des erreurs gaussiennes. Si JB rejette la normalité, l'intervalle n'est pas pertinent : avec des queues épaisses, ses bornes sont <b>trop étroites</b>.</p>
+      <div class="eq">σ²(1) = σ²,   AR(1) : σ²(2) = σ²(1 + φ²),   ARMA(1,1) : σ²(2) = σ²(1 + (φ + θ)²)</div>
+    </div>
+  </div>
+
+  <div class="card fiche" data-f="adf" hidden>
+    <h2>II.1 Stratégie séquentielle ADF (2.5 à 3 pts)</h2>
+    <div class="prose">
+      <p>On part du modèle le plus général : <b>[3] constante + tendance → [2] constante → [1] rien</b>. Dans la sortie R : <code>z.lag.1</code> = ρ (sa t value est t<sub>ADF</sub>), <code>tt</code> = tendance b, <code>(Intercept)</code> = constante c, <code>z.diff.lag</code> = retards ajoutés pour blanchir les résidus.</p>
+      <div class="eq">Δx<sub>t</sub> = c + bt + ρx<sub>t−1</sub> + Σ γ<sub>j</sub>Δx<sub>t−j</sub> + ε<sub>t</sub>      H<sub>0</sub> : ρ = 0 (racine unitaire)   H<sub>1</sub> : ρ &lt; 0 (stationnaire)</div>
+      <p><b>Règle</b> : on rejette H<sub>0</sub> si <span class="m">t<sub>ADF</sub> &lt; VC</span> (plus négatif que le seuil). Test unilatéral à gauche, table de Dickey-Fuller, pas Student.</p>
+      <div class="tbl-wrap"><table>
+        <tr><th>Seuil 5 %</th><th>T = 100</th><th>T = 250</th></tr>
+        <tr><td>Modèle [3] t<sub>ADF</sub></td><td class="num">−3.45</td><td class="num">−3.43</td></tr>
+        <tr><td>Modèle [3] |t<sub>b</sub>| (si RU non rejetée)</td><td class="num">3.14</td><td class="num">3.12</td></tr>
+        <tr><td>Modèle [2] t<sub>ADF</sub></td><td class="num">−2.89</td><td class="num">−2.88</td></tr>
+        <tr><td>Modèle [2] |t<sub>c</sub>| (si RU non rejetée)</td><td class="num">2.86</td><td class="num">2.84</td></tr>
+        <tr><td>Modèle [1] t<sub>ADF</sub></td><td class="num">−1.95</td><td class="num">−1.95</td></tr>
+        <tr><td>b ou c si RU <b>rejetée</b></td><td class="num" colspan="2">Student : 1.96</td></tr>
+      </table></div>
+      <h3>Arbre de décision</h3>
+      <ol>
+        <li><b>Modèle [3]</b>. Test de ρ. Puis test de b (H<sub>0</sub> : b = 0 contre b ≠ 0) :
+          <ul><li>RU non rejetée et |t<sub>b</sub>| &gt; 3.14 → x ~ I(1) + c + T, on s'arrête.</li>
+          <li>RU rejetée et |t<sub>b</sub>| &gt; 1.96 → <b>processus TS</b>, on s'arrête.</li>
+          <li>b non significatif → modèle [2].</li></ul></li>
+        <li><b>Modèle [2]</b>. Test de ρ. Puis test de c :
+          <ul><li>RU non rejetée et |t<sub>c</sub>| &gt; 2.86 → <b>DS avec dérive</b> (I(1) + c).</li>
+          <li>RU rejetée et |t<sub>c</sub>| &gt; 1.96 → stationnaire autour d'une constante (I(0) + c).</li>
+          <li>c non significative → modèle [1].</li></ul></li>
+        <li><b>Modèle [1]</b>. RU non rejetée → <b>DS sans dérive</b> (marche aléatoire, I(1)). RU rejetée → I(0) de moyenne nulle.</li>
+      </ol>
+      <p class="note good">Dans les trois annales, la réponse est <b>DS sans dérive</b> : t<sub>ADF</sub> jamais sous le seuil, b et c jamais significatifs. Pour chaque test, écris : (a) H<sub>0</sub>/H<sub>1</sub>, (b) la statistique, (c) le seuil à 5 %, (d) la décision.</p>
+      <h3>Rédaction type (modèle [3])</h3>
+      <pre class="out">Étape 1 : H0 : ρ = 0 (racine unitaire) contre H1 : ρ < 0.
+t_ADF = −2.642. Seuils modèle [3] à 5 % : −3.45 (T=100), −3.43 (T=250).
+t_ADF > seuil : on ne rejette pas H0.
+Étape 2 : H0 : b = 0 contre H1 : b ≠ 0. t_b = −2.099.
+RU non rejetée ⇒ table de DF des t_b : seuil 3.14. |t_b| < 3.14 : b non significative.
+On passe au modèle [2] sans tendance.</pre>
+      <h3>Lecture graphique (0.5 pt, 2023)</h3>
+      <p>Série erratique, sans retour à une moyenne, autocorrélations proches de 1 qui décroissent très lentement, autocorrélation partielle ≈ 1 au retard 1 puis nulle : <b>série non stationnaire de type DS</b>. La série différenciée ressemble à un bruit autour de 0 : stationnaire.</p>
+      <h3>Justifier un ARMA (2023, 0.5 pt)</h3>
+      <p>Série stationnaire (ADF rejette la RU) <b>et</b> au moins une autocorrélation significative (hors de ±1.96/√T) ⇒ un ARMA est justifié. Sans autocorrélation, rien à modéliser.</p>
+    </div>
+  </div>
+
+  <div class="card fiche" data-f="kpss" hidden>
+    <h2>Test KPSS (1 pt, 2025)</h2>
+    <div class="prose">
+      <p>Hypothèses <b>inversées</b> par rapport à ADF : on vérifie la robustesse de la conclusion.</p>
+      <div class="eq">H<sub>0</sub> : la série est stationnaire (σ<sub>ε</sub>² = 0)    H<sub>1</sub> : non stationnaire (σ<sub>ε</sub>² &gt; 0)</div>
+      <p><b>Règle</b> : rejet de H<sub>0</sub> si <span class="m">LM<sub>stat</sub> &gt; VC</span>. Type <code>mu</code> (constante) : seuils 0.347 / <b>0.463</b> / 0.739 à 10 / 5 / 1 %. Type <code>tau</code> (tendance) : 0.119 / <b>0.146</b> / 0.216.</p>
+      <pre class="out">Test KPSS sur d_lrigs (type mu). LM_stat = 0.0683, seuil 5 % = 0.463.
+0.0683 < 0.463 : on ne rejette pas H0, d_lrigs est stationnaire.
+Une seule différenciation suffit à rendre lrigs stationnaire : lrigs ~ I(1),
+ce qui confirme la conclusion du test ADF.</pre>
+    </div>
+  </div>
+
+  <div class="card fiche" data-f="valid" hidden>
+    <h2>II.2 Validation d'un ARMA estimé (3 à 5 pts)</h2>
+    <div class="prose">
+      <h3>Significativité des coefficients</h3>
+      <p><span class="m">t = coefficient / s.e.</span>, comparé à <b>1.96</b> (loi normale asymptotique, risque 5 %). Ex. 2023 : 0.1573 / 0.0651 = 2.416 &gt; 1.96 → significatif.</p>
+      <h3>Racines</h3>
+      <p>AR(1) : racine <span class="m">1/φ̂</span> de module &gt; 1 ⇒ stationnaire (2023 : 1/0.1573 = 6.357). MA(1) : racine <span class="m">−1/θ̂</span>. Avec R (<code>autoplot</code>), on lit les <b>inverses</b> des racines : ils doivent être <b>dans</b> le cercle unité. Avec gretl, la colonne « Modulo » doit être &gt; 1.</p>
+      <h3>Ljung-Box (0.5 à 1 pt)</h3>
+      <div class="eq">H<sub>0</sub> : ρ(1) = … = ρ(k) = 0     H<sub>1</sub> : ∃ i ≤ k, ρ(i) ≠ 0     Q*(k) = T(T+2) Σ ρ̂<sub>j</sub>²/(T−j) → χ²(k − p − q)</div>
+      <p>Degrés de liberté <b>k − p − q</b> sur des résidus d'ARMA(p,q) (χ²(k) sur une série brute). 2023 : AR(1), k = 10 → χ²(9), seuil 16.919. 2025 : ARMA(1,1) → χ²(8), seuil 15.507. Si rejet : ajouter un ordre p ou q.</p>
+      <h3>Effet ARCH (1 pt, 2023)</h3>
+      <div class="eq">ε̂<sub>t</sub>² = α<sub>0</sub> + α<sub>1</sub>ε̂<sub>t−1</sub>² + … + α<sub>q</sub>ε̂<sub>t−q</sub>² + u<sub>t</sub>     H<sub>0</sub> : α<sub>1</sub> = … = α<sub>q</sub> = 0 (homoscédasticité)    LM = T·R² → χ²(q)</div>
+      <p>2023 : q = 2, LM = 21.84 &gt; 5.99 → effet ARCH. Conséquence : modéliser la variance conditionnelle par un GARCH(1,1) <span class="m">σ<sub>t</sub>² = α<sub>0</sub> + α<sub>1</sub>ε<sub>t−1</sub>² + β<sub>1</sub>σ<sub>t−1</sub>²</span>.</p>
+      <h3>Jarque-Bera</h3>
+      <div class="eq">H<sub>0</sub> : S = 0 et K = 3 (normalité)    H<sub>1</sub> : S ≠ 0 ou K ≠ 3    JB → χ²(2), seuil 5.99</div>
+      <p>Si rejet : on garde le modèle, mais les intervalles de prévision gaussiens sont trop étroits.</p>
+      <p class="note">Hiérarchie (cours) : l'absence d'autocorrélation doit être validée ; la non-normalité ne change rien au modèle ; un effet ARCH appelle un GARCH.</p>
+      <h3>Choisir entre modèles</h3>
+      <p>Minimiser AIC <span class="m">ln σ̂² + 2(p+q)/T</span>, BIC <span class="m">ln σ̂² + (p+q)ln T/T</span>, HQ. On a p̂(BIC) ≤ p̂(HQ) ≤ p̂(AIC) : AIC surestime l'ordre.</p>
+    </div>
+  </div>
+
+  <div class="card fiche" data-f="var" hidden>
+    <h2>II.3 VAR : Granger, Cholesky, IRF (6 à 8 pts)</h2>
+    <div class="prose">
+      <h3>Écrire la matrice A (0.5 pt)</h3>
+      <p>Ligne i = équation de la variable i ; colonne j = coefficient du retard de la variable j. Dans la sortie <code>vars</code>, chaque bloc « Estimation results for equation » donne une ligne de A.</p>
+      <h3>Causalité de Granger (1 pt)</h3>
+      <div class="eq">« x<sub>2</sub> ne cause pas x<sub>1</sub> » : H<sub>0</sub> : a<sub>12</sub><sup>1</sup> = … = a<sub>12</sub><sup>p</sup> = 0   contre   H<sub>1</sub> : ∃ i, a<sub>12</sub><sup>i</sup> ≠ 0</div>
+      <p>Statistique de Fisher F(p, ·). Seuils 5 % : F(1, ∞) = 3.84, F(2, ∞) = 2.99 ≈ 3.00, F(2, 120) = 3.07. Ou p-value &lt; 5 % ⇒ rejet. Avec un seul retard, <span class="m">F = t²</span> du coefficient croisé. Deux rejets = <b>effet feedback</b>.</p>
+      <h3>Ordre de Cholesky (0.5 pt)</h3>
+      <p>Sur le graphe des IRF : si la réponse de x<sub>1</sub> à un choc sur x<sub>2</sub> vaut <b>0 à h = 0</b>, alors x<sub>1</sub> est placée <b>en premier</b>. La variable en première ligne est celle qui « cause » (la plus exogène) : son choc touche tout le monde immédiatement.</p>
+      <h3>Chocs structurels (0.5 + 1 pt)</h3>
+      <div class="eq">w<sub>1t</sub> = e<sub>1t</sub>,    w<sub>2t</sub> = e<sub>2t</sub> − (σ<sub>12</sub>/σ<sub>1</sub>²) e<sub>1t</sub>    ⇔    (e<sub>1t</sub>, e<sub>2t</sub>)' = [[1, 0], [σ<sub>12</sub>/σ<sub>1</sub>², 1]] (w<sub>1t</sub>, w<sub>2t</sub>)'</div>
+      <div class="eq">V(w<sub>1t</sub>) = σ<sub>1</sub>²,    V(w<sub>2t</sub>) = σ<sub>2</sub>² − σ<sub>12</sub>²/σ<sub>1</sub>² = σ<sub>2</sub>²(1 − ρ<sub>12</sub>²)</div>
+      <h3>IRF h = 0 et h = 1 (2 pts)</h3>
+      <ul>
+        <li>Choc d'un écart-type sur w<sub>1</sub> : <span class="m">(dx<sub>1</sub>, dx<sub>2</sub>)<sub>h=0</sub> = (σ<sub>1</sub>, σ<sub>12</sub>/σ<sub>1</sub>)</span>.</li>
+        <li>Choc sur w<sub>2</sub> : <span class="m">(0, √V(w<sub>2</sub>))</span>.</li>
+        <li>h = 1 : <span class="m">dX<sub>t+1</sub> = A<sub>1</sub> · dX<sub>t</sub></span>. Pour un VAR(2), h = 2 : <span class="m">A<sub>1</sub>dX<sub>t+1</sub> + A<sub>2</sub>dX<sub>t</sub></span>.</li>
+      </ul>
+      <pre class="out">2025 : σ1² = 0.009303, σ12 = 0.000412, σ2² = 0.0007038
+w2 = e2 − (0.000412/0.009303) e1 = e2 − 0.0443 e1
+Choc d_lP   : h=0 (0.0964, 0.0043)  h=1 A1·h0 = (0.0259, 0.0263)
+V(w2) = 0.0007038 − 0.000412²/0.009303 = 0.000686 = (0.0262)²
+Choc d_lrigs: h=0 (0, 0.0262)       h=1 (−0.0288, 0.0241)</pre>
+      <p class="small muted">Le corrigé officiel arrondit σ<sub>12</sub>/σ<sub>1</sub>² à 0.0430 ; avec les valeurs exactes on trouve 0.0443. Les deux sont acceptés à l'arrondi près.</p>
+      <h3>Commenter les IRF (0.5 à 1 pt)</h3>
+      <ul>
+        <li>Signe et durée de chaque réponse ; significative si l'intervalle de confiance n'inclut pas 0.</li>
+        <li>Lien avec l'économie (hausse du prix → plus de forages ; plus de forages → offre en hausse → prix en baisse).</li>
+        <li>Les IRF convergent vers 0 : le VAR est stationnaire, les chocs sont transitoires.</li>
+        <li>Cohérence avec les tests de Granger.</li>
+      </ul>
+      <h3>Projections locales (1.5 pt, 2023)</h3>
+      <p>Pour chaque h, on régresse <span class="m">X<sub>t+h</sub></span> sur <span class="m">X<sub>t</sub>, …, X<sub>t−p</sub></span> ; l'IRF est <span class="m">B<sub>1</sub><sup>h</sup>e</span>. Si les IRF par projection locale sont proches de celles du VAR, le VAR est bien spécifié. À h = 0 elles sont identiques (même choc). À h = 1 avec un VAR(1), <span class="m">X<sub>t+1</sub> = AX<sub>t</sub> + e<sub>t+1</sub></span> donc <span class="m">B<sub>1</sub><sup>1</sup> = A</span> : même IRF. Les différences apparaissent à partir de h = 2.</p>
+      <h3>Décomposition de la variance</h3>
+      <p>À h = 1, la variable placée en premier doit 100 % de la variance de son erreur de prévision à son propre choc.</p>
+    </div>
+  </div>
+
+  <div class="card fiche" data-f="coint" hidden>
+    <h2>Cointégration et test de Johansen (1 pt)</h2>
+    <div class="prose">
+      <p><b>Pré-requis</b> : toutes les séries en niveau sont I(1). Sinon le test n'est pas pertinent (question 2022).</p>
+      <p>Démarche ascendante sur la statistique de la trace :</p>
+      <div class="eq">Étape r<sub>0</sub> : H<sub>0</sub> : r ≤ r<sub>0</sub>   contre   H<sub>1</sub> : r &gt; r<sub>0</sub>,   Q(r<sub>0</sub>) = −T Σ<sub>i&gt;r<sub>0</sub></sub> ln(1 − λ̂<sub>i</sub>)</div>
+      <p>On commence par r<sub>0</sub> = 0 (ligne <code>r = 0</code> en bas de la sortie R) ; rejet si la statistique dépasse la colonne <code>5pct</code>. On s'arrête au premier non-rejet : r = r<sub>0</sub>.</p>
+      <ul>
+        <li>r = 0 : pas de cointégration, pas de VECM ; VAR sur les séries différenciées (2025 : 10.87 &lt; 19.96).</li>
+        <li>0 &lt; r &lt; n : r relations de long terme ⇒ estimer un <b>VECM</b> (2022 : 58.115 rejet, puis 5.75 non-rejet → r = 1).</li>
+        <li>r = n : toutes les séries sont stationnaires, VAR en niveau.</li>
+      </ul>
+      <div class="eq">ΔX<sub>t</sub> = Γ<sub>1</sub>ΔX<sub>t−1</sub> + … + C + ΠX<sub>t−1</sub> + ε<sub>t</sub>,   rang(Π) = r,   Π = AB'</div>
+      <p>Valeur propre maximale : H<sub>0</sub> : r contre H<sub>1</sub> : r + 1. ECM : la force de rappel γ du coefficient normalisé doit être <b>négative et significative</b>. <code>ecdet = "const"</code> : séries DS sans dérive, constante dans la relation de cointégration.</p>
+    </div>
+  </div>
+
+  <div class="card fiche" data-f="pieges" hidden>
+    <h2>Pièges relevés dans les annales</h2>
+    <div class="prose">
+      <ul>
+        <li>ADF : la décision se lit « t<sub>ADF</sub> &lt; seuil négatif ⇒ rejet ». −0.860 &gt; −3.45 : pas de rejet. Ne compare pas |t| à 1.96.</li>
+        <li>Après un non-rejet de la RU, la tendance et la constante se testent avec la <b>table de DF</b> (3.14, 2.86), pas avec 1.96.</li>
+        <li>Ljung-Box sur résidus : ddl = k − p − q, pas k.</li>
+        <li>KPSS : H<sub>0</sub> = stationnarité. Un non-rejet confirme la stationnarité.</li>
+        <li>Cholesky : la variable qui ne réagit pas à h = 0 est celle placée en premier.</li>
+        <li>R (<code>arima</code>) écrit le MA avec un signe + : <span class="m">x<sub>t</sub> = φx<sub>t−1</sub> + e<sub>t</sub> + θe<sub>t−1</sub></span>. Reprends le signe tel qu'affiché.</li>
+        <li>Garder les unités : un taux de croissance en log se reconvertit en niveau par exp.</li>
+      </ul>
+      <h3>Erreurs dans les corrigés officiels (à ne pas recopier)</h3>
+      <ul>
+        <li>2023, IRF h = 1 du choc sur news : la 2<sup>e</sup> composante vaut 0.054×0.268 + 0.144×0.0114 ≈ <b>0.0161</b>, pas 0.146.</li>
+        <li>2023 : le corrigé écrit Q(10) = 12.791 ; l'énoncé donne 12.071. La conclusion est la même (&lt; 16.919).</li>
+        <li>2025, Granger : la loi est F(2, 360) ; le seuil 5 % est ≈ 3.00 (table F(2, ∞) = 2.99), pas 2.60 (qui est F(3, ∞)). Conclusion inchangée. Pour d_lrigs → d_lP, p-value = 0.00015 &lt; 5 % : on <b>rejette</b> H<sub>0</sub> (le corrigé écrit « on ne rejette pas » par erreur).</li>
+        <li>2025 : la racine de 1 − 0.8L est 1.25 (et non −1.25), et ρ(3) = −0.0551.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= EXO 1 ================= -->
+<section class="view" id="v-exo1" data-title="Exercice ARMA" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Partie I · 5 points</span>
+    <h1>Générateur d'exercices ARMA</h1>
+    <p class="lede">Un nouveau processus à chaque clic, du type des annales (ARMA(1,1), MA(2), AR(1), AR(2), MA(1)). Calcule sur papier, saisis tes résultats arrondis à 4 décimales, puis compare avec le corrigé rédigé.</p>
+  </div>
+  <div class="row"><span class="small muted">Type :</span>
+    <select id="exo1Type"><option value="any">Aléatoire (pondéré comme les annales)</option><option value="arma11">ARMA(1,1)</option><option value="ma2">MA(2)</option><option value="ar1">AR(1)</option><option value="ar2">AR(2)</option><option value="ma1">MA(1)</option></select>
+  </div>
+  <div id="exo1Box"></div>
+</section>
+
+<!-- ================= DRILLS ================= -->
+<section class="view" id="v-drills" data-title="Entraînement partie II" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Partie II · 15 points</span>
+    <h1>Entraînement sur sorties R générées</h1>
+    <p class="lede">Chaque atelier génère une sortie R réaliste (nouveaux chiffres à chaque fois) et te fait remplir exactement ce que demande le barème : statistique, seuil, décision, conclusion.</p>
+  </div>
+  <div class="tabs" role="tablist" id="drillTabs"></div>
+  <div id="drillBox"></div>
+</section>
+
+<!-- ================= QCM ================= -->
+<section class="view" id="v-qcm" data-title="QCM" hidden>
+  <div class="view-head">
+    <span class="eyebrow">QCM</span>
+    <h1>QCM de cours et de lecture de sorties</h1>
+    <p class="lede">Questions classées par chapitre. Les erreurs sont mémorisées : le mode « Mes erreurs » te les repropose jusqu'à ce que tu les réussisses.</p>
+  </div>
+  <div class="card" id="qcmSetup"></div>
+  <div class="card" id="qcmBox" hidden></div>
+</section>
+
+<!-- ================= ANNALES ================= -->
+<section class="view" id="v-annales" data-title="Annales corrigées" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Annales</span>
+    <h1>Annales corrigées, question par question</h1>
+    <p class="lede">Énoncés, sorties et corrigés rédigés. Traite chaque question avant d'ouvrir la correction, puis coche-la si tu l'avais juste. Le sujet 2022 n'avait pas de corrigé : celui-ci a été rédigé et vérifié à partir des sorties.</p>
+  </div>
+  <div class="tabs" role="tablist" id="annTabs"></div>
+  <div id="annBox"></div>
+</section>
+
+<!-- ================= BLANC ================= -->
+<section class="view" id="v-blanc" data-title="Partiel blanc" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Conditions réelles</span>
+    <h1>Partiel blanc généré</h1>
+    <p class="lede">Un sujet complet sur 20 points construit comme les annales, avec de nouveaux chiffres. Chronomètre de 2 h, correction automatique quand tu rends ta copie.</p>
+  </div>
+  <div id="blancBox"></div>
+</section>
+
+<!-- ================= FLASH ================= -->
+<section class="view" id="v-flash" data-title="Flashcards" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Mémorisation</span>
+    <h1>Flashcards</h1>
+    <p class="lede">Formules et définitions à connaître par cœur. Les cartes marquées « À revoir » reviennent plus souvent (système de Leitner à 3 boîtes).</p>
+  </div>
+  <div id="flashBox"></div>
+</section>
+
+<!-- ================= FORMULAIRE ================= -->
+<section class="view" id="v-formulaire" data-title="Formulaire" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Une page</span>
+    <h1>Formulaire de la veille</h1>
+    <p class="lede">Tout ce qu'il faut avoir en tête en entrant dans la salle, aucun document n'étant autorisé.</p>
+  </div>
+  <div class="grid2" id="formBox">
+    <div class="card"><h3>ARMA</h3><div class="prose small">
+      <p>Stationnaire : racines de Φ(z) hors du cercle unité. Inversible : racines de Θ(z) hors du cercle unité. MA(q) toujours stationnaire, AR(p) toujours inversible.</p>
+      <p>E(x) = c/(1 − Σφ<sub>i</sub>).</p>
+      <p>MA(1) : γ(0) = σ²(1+θ²), ρ(1) = θ/(1+θ²), |ρ(1)| ≤ 0.5.</p>
+      <p>MA(2) : γ(0) = σ²(1+θ<sub>1</sub>²+θ<sub>2</sub>²), γ(1) = σ²θ<sub>1</sub>(1+θ<sub>2</sub>), γ(2) = σ²θ<sub>2</sub>.</p>
+      <p>AR(1) : γ(0) = σ²/(1−φ²), ρ(h) = φ<sup>h</sup>.</p>
+      <p>AR(2) : ρ(1) = φ<sub>1</sub>/(1−φ<sub>2</sub>), ρ(2) = φ<sub>1</sub>ρ(1)+φ<sub>2</sub>.</p>
+      <p>ARMA(1,1) : E(x<sub>t</sub>ε<sub>t−1</sub>) = (φ+θ)σ² ; γ(0) = φγ(1) + σ²(1 + θ(φ+θ)) ; γ(1) = φγ(0) + θσ² ; γ(h) = φγ(h−1).</p>
+      <p>PACF : r(1) = ρ(1), r(2) = (ρ(2) − ρ(1)²)/(1 − ρ(1)²).</p>
+    </div></div>
+    <div class="card"><h3>Identification</h3><div class="prose small">
+      <p>AR(p) : ACF décroît, PACF nulle après p. MA(q) : ACF nulle après q, PACF décroît. ARMA : les deux décroissent.</p>
+      <p>Bornes : ±1.96/√T. Marche aléatoire : ACF ≈ 1 décroissant lentement, PACF(1) ≈ 1.</p>
+      <p>AIC = ln σ̂² + 2k/T ; BIC = ln σ̂² + k ln T/T ; HQ = ln σ̂² + 2k ln(ln T)/T. p̂(BIC) ≤ p̂(HQ) ≤ p̂(AIC).</p>
+    </div></div>
+    <div class="card"><h3>Racine unitaire</h3><div class="prose small">
+      <p>ADF : H<sub>0</sub> ρ = 0 (RU), rejet si t<sub>ADF</sub> &lt; VC. Ordre [3] → [2] → [1].</p>
+      <p>5 % (T=100) : [3] −3.45, t<sub>b</sub> 3.14 ; [2] −2.89, t<sub>c</sub> 2.86 ; [1] −1.95. Après rejet de la RU : Student 1.96.</p>
+      <p>KPSS : H<sub>0</sub> stationnaire, rejet si LM &gt; 0.463 (mu) ou 0.146 (tau).</p>
+      <p>TS : stationnariser par régression sur le temps. DS : différencier. Différencier un TS crée un MA(1) non inversible (ρ(1) = −0.5).</p>
+      <p>Bulle (PWY) : test unilatéral à droite H<sub>1</sub> φ &gt; 1, SADF = sup des t<sub>ADF</sub> récursifs.</p>
+    </div></div>
+    <div class="card"><h3>Tests sur résidus</h3><div class="prose small">
+      <p>t = coef/se vs 1.96.</p>
+      <p>Ljung-Box : Q* ~ χ²(k − p − q). χ²<sub>0.95</sub> : 8 → 15.507, 9 → 16.919, 10 → 18.307.</p>
+      <p>ARCH(q) : T·R² ~ χ²(q). χ²(1) 3.841, χ²(2) 5.991, χ²(3) 7.815.</p>
+      <p>JB ~ χ²(2) : 5.99.</p>
+      <p>Prévisions : ε futurs = 0. MA(q) : moyenne après q. ARMA(1,1) : x̂(h) = φx̂(h−1) pour h ≥ 2.</p>
+    </div></div>
+    <div class="card"><h3>VAR</h3><div class="prose small">
+      <p>Stationnaire si les racines de det(I − A<sub>1</sub>z − … − A<sub>p</sub>z<sup>p</sup>) sont hors du cercle unité (valeurs propres de A dans le cercle pour un VAR(1)). Estimation : MCO équation par équation.</p>
+      <p>AIC(p) = ln det Σ̂ + 2pn²/T.</p>
+      <p>Granger : H<sub>0</sub> coefficients croisés nuls, F(p, ·). F(1,∞) 3.84 ; F(2,∞) 2.99.</p>
+      <p>Cholesky : w<sub>1</sub> = e<sub>1</sub>, w<sub>2</sub> = e<sub>2</sub> − (σ<sub>12</sub>/σ<sub>1</sub>²)e<sub>1</sub>, V(w<sub>2</sub>) = σ<sub>2</sub>² − σ<sub>12</sub>²/σ<sub>1</sub>².</p>
+      <p>IRF h=0 : (σ<sub>1</sub>, σ<sub>12</sub>/σ<sub>1</sub>) et (0, sd(w<sub>2</sub>)). h=1 : A × h0.</p>
+      <p>Prévision VAR(1) : X̂(1) = A<sub>0</sub> + A<sub>1</sub>X<sub>T</sub>, variance d'erreur h=2 : A<sub>1</sub>ΣA<sub>1</sub>' + Σ.</p>
+    </div></div>
+    <div class="card"><h3>Cointégration</h3><div class="prose small">
+      <p>Séries I(1) avec une combinaison linéaire I(0). 0 ≤ r ≤ n − 1 si les séries sont I(1).</p>
+      <p>Johansen trace : H<sub>0</sub> r ≤ r<sub>0</sub>, ascendant, arrêt au premier non-rejet. r = 0 → VAR en Δ ; 0 &lt; r &lt; n → VECM ; r = n → VAR en niveau.</p>
+      <p>ECM : Δx<sub>1t</sub> = … + γ<sub>1</sub>û<sub>t−1</sub>, γ<sub>1</sub> &lt; 0 attendu et significatif.</p>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= TABLES ================= -->
+<section class="view" id="v-tables" data-title="Tables" hidden>
+  <div class="view-head">
+    <span class="eyebrow">Tables statistiques</span>
+    <h1>Tables fournies au partiel</h1>
+    <p class="lede">Les mêmes tables que celles agrafées au sujet. Entraîne-toi à y lire vite le bon seuil.</p>
+  </div>
+  <div class="card"><h3>Trouver un seuil</h3><div class="row" id="lookup"></div><p class="scorebox" id="lookupOut"></p></div>
+  <div id="tablesBox" class="grid2"></div>
+</section>
+
+</main>
+</div>
+<script src="data.js"></script>
+<script src="annales.js"></script>
+<script src="app.js"></script>
